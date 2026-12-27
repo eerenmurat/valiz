@@ -40,6 +40,10 @@ form input{flex:1 1 100%}#newtrip label{flex:0 0 100%;padding:4px 4px 0;font-siz
 <div id="ndays" aria-live="polite" style="flex:0 0 100%;font-weight:600"></div>
 <button>Seyahat ekle</button>
 </form>
+<h2>Yedek</h2>
+<button type="button" id="bk">Yedek al</button>
+<button type="button" id="rs">Yedeği geri yükle</button>
+<input type="file" id="rf" accept=".json,application/json" hidden>
 </section>
 <section id="trip" hidden>
 <button id="back">‹ Seyahatlerim</button>
@@ -115,6 +119,19 @@ home();
 <p id="off" style="text-align:center;font-size:13px;color:var(--mut)"></p>
 <script>
 if("serviceWorker" in navigator){navigator.serviceWorker.register("sw.js").then(()=>navigator.serviceWorker.ready).then(()=>{document.getElementById("off").textContent="✓ Çevrimdışı kullanıma hazır"}).catch(()=>{})}
+</script>
+<script>
+$("bk").onclick=async()=>{
+const f=new File([JSON.stringify(trips)],"valiz-yedek-"+new Date().toISOString().slice(0,10)+".json",{type:"application/json"});
+if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f]})}catch(e){}return}
+const a=document.createElement("a");a.href=URL.createObjectURL(f);a.download=f.name;a.click()};
+$("rs").onclick=()=>$("rf").click();
+$("rf").onchange=async e=>{
+const f=e.target.files[0];e.target.value="";if(!f)return;
+try{const d=JSON.parse(await f.text());
+if(!Array.isArray(d)||!d.every(t=>t&&t.name&&t.from&&t.to&&Array.isArray(t.items)))throw 0;
+if(trips.length&&!confirm("Mevcut seyahatler yedektekilerle değiştirilsin mi?"))return;
+trips=d;save();home()}catch(x){alert("Bu dosya geçerli bir valiz yedeği değil.")}};
 </script>
 </body>
 </html>
