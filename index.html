@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Valiz Listesi</title>
+<link rel="apple-touch-icon" href="icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Valiz">
+<meta name="claude:search" content="Seyahat için valiz kontrol listesi. Valize koyulan eşyalar işaretlenir, eşya eklenip silinebilir. Packing checklist.">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--bg:#f4f4f7;--card:#fff;--fg:#1c1c1e;--mut:#77777e;--ac:#0a66d6;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#000;--card:#1c1c1e;--fg:#f2f2f7;--mut:#98989f;--ac:#4ea1ff;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#000;--card:#1c1c1e;--fg:#f2f2f7;--mut:#98989f;--ac:#4ea1ff;color-scheme:dark}
+*{box-sizing:inherit}
+body{margin:0;background:var(--bg);color:var(--fg);font:17px -apple-system,system-ui,sans-serif}
+main{max-width:520px;margin:auto;padding:20px 16px}
+h1{margin:0 0 4px}h2{font-size:14px;color:var(--mut);margin:20px 4px 6px}
+progress{width:100%;accent-color:var(--ac)}
+.row{display:flex;align-items:center;background:var(--card);border-radius:12px;margin-bottom:6px}
+label{flex:1;display:flex;gap:12px;align-items:center;padding:13px}
+input[type=checkbox]{width:22px;height:22px;accent-color:var(--ac)}
+input:checked+span{text-decoration:line-through;color:var(--mut)}input:checked+span::after{content:"valizde";display:inline-block;margin-left:8px;padding:2px 8px;border-radius:99px;background:#1e7d34;color:#fff;font-size:12px;font-weight:600}
+button{font:inherit;border:0;background:none;color:var(--ac);padding:12px}
+form{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px}
+form input,select{font:inherit;padding:11px;border:0;border-radius:10px;background:var(--card);color:var(--fg);min-width:0}
+form input{flex:1 1 100%}#newtrip label{flex:0 0 100%;padding:4px 4px 0;font-size:14px}.open{flex:1;text-align:left;color:var(--fg)}#qty{flex:0 0 80px}.row button{padding:12px 9px;min-width:34px}.q{min-width:24px;text-align:center}select{flex:1}
+</style>
+</head>
+<body>
+<main>
+<section id="home">
+<h1>🧳 Seyahatlerim</h1>
+<div id="trips"></div>
+<h2>Seyahat ekle</h2>
+<form id="newtrip">
+<input id="tname" placeholder="Seyahat adı" required aria-label="Seyahat adı">
+<label>Gidiş</label><input id="from" type="date" required aria-label="Gidiş tarihi">
+<label>Dönüş</label><input id="to" type="date" required aria-label="Dönüş tarihi">
+<div id="ndays" aria-live="polite" style="flex:0 0 100%;font-weight:600"></div>
+<button>Seyahat ekle</button>
+</form>
+</section>
+<section id="trip" hidden>
+<button id="back">‹ Seyahatlerim</button>
+<h1 id="title"></h1>
+<div id="dates"></div>
+<div id="count"></div>
+<progress id="bar" value="0"></progress>
+<div id="list"></div>
+<form id="add">
+<input id="name" placeholder="Yeni eşya" required aria-label="Yeni eşya">
+<input id="qty" type="number" inputmode="numeric" min="1" value="1" aria-label="Adet">
+<select id="cat" aria-label="Kategori"></select>
+<button>Ekle</button>
+</form>
+<button id="reset">İşaretleri temizle</button>
+<button id="del">Seyahati sil</button>
+</section>
+</main>
+<script>
+const D={"Belgeler":["Kimlik / Pasaport","Biletler","Cüzdan ve kartlar"],"Giyim":["Tişörtler","Pantolon","İç çamaşırı","Çorap","Pijama","Mont / Hırka","Ayakkabı"],"Bakım":["Diş fırçası ve macunu","Deodorant","Şampuan","İlaçlar"],"Elektronik":["Telefon şarj aleti","Powerbank","Kulaklık"],"Diğer":["Güneş gözlüğü","Ev anahtarı"]};
+const $=id=>document.getElementById(id);
+let items=[],trips,old,cur;
+try{trips=JSON.parse(localStorage.getItem("seyahatler"));old=JSON.parse(localStorage.getItem("valiz"))}catch(e){}
+if(!Array.isArray(trips))trips=[];
+const save=()=>{try{localStorage.setItem("seyahatler",JSON.stringify(trips))}catch(e){}};
+for(const c in D)$("cat").add(new Option(c));
+$("cat").value="Diğer";
+function el(t,p,x){const e=document.createElement(t);if(x)e.textContent=x;p.append(e);return e}
+function render(){
+$("list").textContent="";
+for(const c in D){
+const a=items.filter(i=>i.c===c);if(!a.length)continue;
+el("h2",$("list"),c);
+for(const i of a){
+const r=el("div",$("list"));r.className="row";
+const l=el("label",r),b=el("input",l);b.type="checkbox";b.checked=i.d;
+el("span",l,i.n);
+b.onchange=()=>{i.d=b.checked;save();count()};
+const step=(t,k,a)=>{const s=el("button",r,t);s.ariaLabel=i.n+a;s.onclick=()=>{i.q=Math.max(1,(i.q||1)+k);q.textContent=i.q;save()}};
+step("−",-1," azalt");const q=el("span",r,String(i.q||1));q.className="q";step("+",1," artır");
+const x=el("button",r,"✕");x.ariaLabel=i.n+" sil";
+x.onclick=()=>{items.splice(items.indexOf(i),1);save();render()};
+}}
+count()}
+function count(){const n=items.filter(i=>i.d).length;$("count").textContent=n+" / "+items.length+" eşya valizde";$("bar").max=items.length||1;$("bar").value=n}
+$("add").onsubmit=e=>{e.preventDefault();const n=$("name").value.trim();if(!n)return;items.push({c:$("cat").value,n,d:false,q:Math.max(1,parseInt($("qty").value,10)||1)});$("name").value="";$("qty").value=1;save();render()};
+let armed;
+$("reset").onclick=()=>{const b=$("reset");if(!armed){armed=true;b.textContent="Emin misiniz? Tekrar dokunun";setTimeout(()=>{armed=false;b.textContent="İşaretleri temizle"},3000);return}
+armed=false;b.textContent="İşaretleri temizle";items.forEach(i=>i.d=false);save();render()};
+const day=s=>s.split("-").reverse().join(".");
+const days=(a,b)=>Math.round((Date.parse(b)-Date.parse(a))/864e5)+1;
+const range=t=>day(t.from)+" – "+day(t.to)+" ("+days(t.from,t.to)+" gün)";
+const showDays=()=>{const a=$("from").value,b=$("to").value;$("ndays").textContent=a&&b&&b>=a?days(a,b)+" gün":""};
+$("newtrip").addEventListener("input",showDays);$("newtrip").addEventListener("change",showDays);
+$("newtrip").addEventListener("reset",()=>{$("ndays").textContent=""});
+function home(){
+cur=null;$("trip").hidden=true;$("home").hidden=false;$("trips").textContent=trips.length?"":"Henüz seyahat yok. Aşağıdan ekleyin.";
+trips.sort((a,b)=>a.from.localeCompare(b.from));
+for(const t of trips){const r=el("div",$("trips"));r.className="row";
+const b=el("button",r,t.name+" · "+range(t)+" · "+t.items.filter(i=>i.d).length+"/"+t.items.length+" ›");b.className="open";b.onclick=()=>open(t)}}
+function open(t){cur=t;items=t.items;$("home").hidden=true;$("trip").hidden=false;$("title").textContent=t.name;$("dates").textContent=range(t);$("del").textContent="Seyahati sil";render();scrollTo(0,0)}
+$("from").onchange=()=>{$("to").min=$("from").value};
+$("newtrip").onsubmit=e=>{e.preventDefault();const name=$("tname").value.trim(),from=$("from").value,to=$("to").value;
+if(!name)return;
+$("to").setCustomValidity(to<from?"Dönüş, gidişten önce olamaz":"");if(!$("to").reportValidity())return;
+const base=trips.length?trips[trips.length-1].items.map(i=>({...i,d:false})):Array.isArray(old)?old:Object.entries(D).flatMap(([c,a])=>a.map(n=>({c,n,d:false})));
+const t={name,from,to,items:base};trips.push(t);save();e.target.reset();open(t)};
+$("to").oninput=()=>$("to").setCustomValidity("");
+$("back").onclick=home;
+$("del").onclick=()=>{const b=$("del");if(b.textContent==="Seyahati sil"){b.textContent="Silinsin mi? Tekrar dokunun";return}trips.splice(trips.indexOf(cur),1);save();home()};
+home();
+</script>
+<p id="off" style="text-align:center;font-size:13px;color:var(--mut)"></p>
+<script>
+if("serviceWorker" in navigator){navigator.serviceWorker.register("sw.js").then(()=>navigator.serviceWorker.ready).then(()=>{document.getElementById("off").textContent="✓ Çevrimdışı kullanıma hazır"}).catch(()=>{})}
+</script>
+</body>
+</html>
